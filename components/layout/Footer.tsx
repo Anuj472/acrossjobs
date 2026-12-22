@@ -7,11 +7,12 @@ interface FooterProps {
 }
 
 const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
-  const handleNavClick = (e: React.MouseEvent<HTMLButtonElement>, page: string) => {
-    e.preventDefault();
-    e.stopPropagation();
-    console.log('Footer navigation clicked:', page);
-    onNavigate(page);
+  const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, page: string) => {
+    if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      onNavigate(page);
+    }
   };
 
   return (
@@ -35,12 +36,13 @@ const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             <ul className="space-y-2 text-sm">
               {JOB_CATEGORIES.map(cat => (
                 <li key={cat.id}>
-                  <button 
+                  <a
+                    href={`/jobs/${cat.id}`}
                     onClick={(e) => handleNavClick(e, `category:${cat.id}`)}
                     className="hover:text-indigo-400 transition-colors text-left cursor-pointer"
                   >
                     {cat.label}
-                  </button>
+                  </a>
                 </li>
               ))}
             </ul>
@@ -50,16 +52,16 @@ const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             <h3 className="text-white font-semibold mb-4">Company</h3>
             <ul className="space-y-2 text-sm">
               <li>
-                <button onClick={(e) => handleNavClick(e, 'page:about')} className="hover:text-indigo-400 transition-colors text-left cursor-pointer">About Us</button>
+                <a href="/about-us" onClick={(e) => handleNavClick(e, 'page:about')} className="hover:text-indigo-400 transition-colors text-left cursor-pointer">About Us</a>
               </li>
               <li>
-                <button onClick={(e) => handleNavClick(e, 'page:contact')} className="hover:text-indigo-400 transition-colors text-left cursor-pointer">Contact</button>
+                <a href="/contact" onClick={(e) => handleNavClick(e, 'page:contact')} className="hover:text-indigo-400 transition-colors text-left cursor-pointer">Contact</a>
               </li>
               <li>
-                <button onClick={(e) => handleNavClick(e, 'page:privacy')} className="hover:text-indigo-400 transition-colors text-left cursor-pointer">Privacy Policy</button>
+                <a href="/privacy" onClick={(e) => handleNavClick(e, 'page:privacy')} className="hover:text-indigo-400 transition-colors text-left cursor-pointer">Privacy Policy</a>
               </li>
               <li>
-                <button onClick={(e) => handleNavClick(e, 'page:terms')} className="hover:text-indigo-400 transition-colors text-left cursor-pointer">Terms of Service</button>
+                <a href="/terms" onClick={(e) => handleNavClick(e, 'page:terms')} className="hover:text-indigo-400 transition-colors text-left cursor-pointer">Terms of Service</a>
               </li>
             </ul>
           </div>

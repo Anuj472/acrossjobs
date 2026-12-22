@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
 
 interface SEOProps {
   title?: string;
@@ -14,11 +13,11 @@ export const SEO: React.FC<SEOProps> = ({
   canonicalUrl,
   noindex = false 
 }) => {
-  const location = useLocation();
   const baseUrl = 'https://acrossjob.com';
+  const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
   
   // Generate canonical URL
-  const canonical = canonicalUrl || `${baseUrl}${location.pathname}`;
+  const canonical = canonicalUrl || `${baseUrl}${pathname}`;
   
   useEffect(() => {
     // Update title

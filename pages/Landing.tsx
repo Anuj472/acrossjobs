@@ -2,13 +2,16 @@ import React, { useState, useEffect } from 'react';
 import { Briefcase, Globe, Zap, TrendingUp, Users, Shield, Bell, Eye, Code, TrendingUp as Chart, DollarSign, Scale, FlaskConical, UserCircle, Megaphone } from 'lucide-react';
 import { JOB_ROLES } from '../constants';
 import { storage } from '../db/storage';
+import { JobWithCompany } from '../types';
+import JobCard from '../components/jobs/JobCard';
 
 interface LandingProps {
   onNavigate: (page: string) => void;
   onSignUpClick: () => void;
+  latestJobs?: JobWithCompany[];
 }
 
-const Landing: React.FC<LandingProps> = ({ onNavigate, onSignUpClick }) => {
+const Landing: React.FC<LandingProps> = ({ onNavigate, onSignUpClick, latestJobs = [] }) => {
   const [jobCounts, setJobCounts] = useState<Record<string, number>>({});
   const [totalJobs, setTotalJobs] = useState<number>(0);
   const [loading, setLoading] = useState(true);
@@ -190,6 +193,45 @@ const Landing: React.FC<LandingProps> = ({ onNavigate, onSignUpClick }) => {
           </div>
         </div>
       </section>
+
+      {/* Latest Job Openings (ensures homepage has real publisher content immediately) */}
+      {latestJobs.length > 0 && (
+        <section className="py-16 bg-white border-y border-slate-100">
+          <div className="max-w-7xl mx-auto px-6">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+              <div>
+                <h2 className="text-3xl md:text-4xl font-black text-slate-900 mb-2">
+                  Latest Job Openings
+                </h2>
+                <p className="text-slate-600 text-lg">
+                  Verified opportunities curated directly from hiring companies.
+                </p>
+              </div>
+              <a
+                href="/jobs"
+                onClick={(e) => {
+                  if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) {
+                    e.preventDefault();
+                    onNavigate('home');
+                  }
+                }}
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-50 text-indigo-700 font-bold rounded-xl hover:bg-indigo-100 transition-colors self-start sm:self-auto"
+              >
+                Browse All Jobs →
+              </a>
+            </div>
+            <div className="grid grid-cols-1 gap-4">
+              {latestJobs.map((job) => (
+                <JobCard
+                  key={job.id}
+                  job={job}
+                  onSelect={(j) => onNavigate(`job:${j.slug || j.id}`)}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Features Section */}
       <section className="py-20 bg-white">

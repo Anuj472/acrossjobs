@@ -46,12 +46,12 @@ const parsePath = (path: string): string => {
     return 'home';
   }
   
-  if (cleanPath === 'about-us') return 'page:about';
+  if (cleanPath === 'about-us' || cleanPath === 'about') return 'page:about';
   if (cleanPath === 'contact') return 'page:contact';
   if (cleanPath === 'privacy') return 'page:privacy';
   if (cleanPath === 'terms') return 'page:terms';
   
-  return 'landing';
+  return 'not-found';
 };
 
 const App: React.FC<AppProps> = ({ ssrPath, initialJobs }) => {
@@ -221,11 +221,89 @@ const App: React.FC<AppProps> = ({ ssrPath, initialJobs }) => {
     }
   };
 
+  const needsJobsData = currentPage === 'landing' ||
+                        currentPage === 'home' || 
+                        currentPage.startsWith('category:') || 
+                        currentPage.startsWith('job:');
+
+  const isLoadingScreen = needsJobsData && loading && jobsWithCompany.length === 0;
+  const isErrorScreen = needsJobsData && Boolean(error);
+
+  const selectedJob = React.useMemo(() => {
+    if (!currentPage.startsWith('job:')) return undefined;
+    const slugOrId = currentPage.split(':')[1];
+    return (
+      jobsWithCompany.find((j) => j.slug === slugOrId) ||
+      jobsWithCompany.find((j) => j.id === slugOrId)
+    );
+  }, [currentPage, jobsWithCompany]);
+
+  const isNotFoundScreen =
+    currentPage === 'not-found' ||
+    (currentPage.startsWith('job:') && !isLoadingScreen && !isErrorScreen && !selectedJob);
+
+  const isNonContentScreen =
+    currentPage === 'subscribe' ||
+    currentPage === 'admin' ||
+    isLoadingScreen ||
+    isErrorScreen ||
+    isNotFoundScreen ||
+    (needsJobsData && jobsWithCompany.length === 0);
+
+  // Manage robots meta tag + conditional AdSense script injection so Google-served ads
+  // NEVER appear on alert/navigation-only, loading, error, admin, or 404 screens.
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+
+    const shouldNoindex =
+      currentPage === 'subscribe' ||
+      currentPage === 'admin' ||
+      isErrorScreen ||
+      isNotFoundScreen;
+
+    let metaRobots = document.querySelector('meta[name="robots"]');
+    if (!metaRobots) {
+      metaRobots = document.createElement('meta');
+      metaRobots.setAttribute('name', 'robots');
+      document.head.appendChild(metaRobots);
+    }
+    metaRobots.setAttribute('content', shouldNoindex ? 'noindex, nofollow' : 'index, follow');
+
+    const ADSENSE_SCRIPT_ID = 'acrossjob-adsense-script';
+    const existingScript = document.getElementById(ADSENSE_SCRIPT_ID);
+
+    if (isNonContentScreen) {
+      if (existingScript) {
+        existingScript.remove();
+      }
+      document
+        .querySelectorAll('ins.adsbygoogle, .google-auto-placed')
+        .forEach((el) => el.remove());
+      return;
+    }
+
+    if (!existingScript) {
+      const script = document.createElement('script');
+      script.id = ADSENSE_SCRIPT_ID;
+      script.async = true;
+      script.crossOrigin = 'anonymous';
+      script.src =
+        'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1964422373240810';
+      document.head.appendChild(script);
+    }
+  }, [currentPage, isErrorScreen, isNotFoundScreen, isNonContentScreen]);
+
   const renderPage = () => {
     console.log('🎨 Rendering page:', currentPage);
     
     if (currentPage === 'landing') {
-      return <Landing onNavigate={navigate} onSignUpClick={() => navigate('subscribe')} />;
+      return (
+        <Landing
+          onNavigate={navigate}
+          onSignUpClick={() => navigate('subscribe')}
+          latestJobs={jobsWithCompany.slice(0, 6)}
+        />
+      );
     }
     
     if (currentPage === 'subscribe') {
@@ -237,17 +315,13 @@ const App: React.FC<AppProps> = ({ ssrPath, initialJobs }) => {
     if (currentPage === 'page:privacy') return <PrivacyPolicy />;
     if (currentPage === 'page:terms') return <TermsOfService />;
     
-    const needsJobsData = currentPage === 'home' || 
-                          currentPage.startsWith('category:') || 
-                          currentPage.startsWith('job:');
-    
     // Show error page if loading failed
-    if (needsJobsData && error) {
+    if (isErrorScreen && error) {
       return <ErrorPage error={error} onRetry={fetchInitialJobs} />;
     }
     
     // Show loading only if no jobs at all
-    if (needsJobsData && loading && jobsWithCompany.length === 0) {
+    if (isLoadingScreen) {
       return (
         <div className="flex flex-col items-center justify-center min-h-[60vh]">
           <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-indigo-600 mb-4"></div>
@@ -282,36 +356,49 @@ const App: React.FC<AppProps> = ({ ssrPath, initialJobs }) => {
     }
     
     if (currentPage.startsWith('job:')) {
-      const slugOrId = currentPage.split(':')[1];
-      
-      // Try to find by slug first, then fallback to ID for backward compatibility
-      let job = jobsWithCompany.find(j => j.slug === slugOrId);
-      if (!job) {
-        job = jobsWithCompany.find(j => j.id === slugOrId);
-      }
-      
-      if (job) return <JobDetailPage job={job} onNavigate={navigate} />;
+      if (selectedJob) return <JobDetailPage job={selectedJob} onNavigate={navigate} />;
       
       return (
         <div className="p-20 text-center">
+          <h1 className="text-2xl font-bold text-slate-900 mb-3">Job Not Found</h1>
           <p className="text-slate-500 mb-6 font-medium">Job listing not found or has expired.</p>
-          <button 
+          <a
+            href="/jobs"
             onClick={(e) => {
-              e.preventDefault();
-              navigate('home');
+              if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) {
+                e.preventDefault();
+                navigate('home');
+              }
             }} 
-            className="px-8 py-3 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-all shadow-lg cursor-pointer"
+            className="inline-block px-8 py-3 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-all shadow-lg cursor-pointer"
           >
             Return to Jobs
-          </button>
+          </a>
         </div>
       );
     }
 
-    return <Landing onNavigate={navigate} onSignUpClick={() => navigate('subscribe')} />;
+    return (
+      <div className="p-20 text-center">
+        <h1 className="text-3xl font-extrabold text-slate-900 mb-3">Page Not Found</h1>
+        <p className="text-slate-500 mb-6 font-medium">The page you requested does not exist or has moved.</p>
+        <a
+          href="/jobs"
+          onClick={(e) => {
+            if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) {
+              e.preventDefault();
+              navigate('home');
+            }
+          }}
+          className="inline-block px-8 py-3 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-all shadow-lg cursor-pointer"
+        >
+          Browse Active Jobs
+        </a>
+      </div>
+    );
   };
 
-  const showMinimalNav = currentPage === 'landing' || currentPage === 'subscribe';
+  const showMinimalNav = currentPage === 'subscribe';
 
   return (
     <div className="flex flex-col min-h-screen">
