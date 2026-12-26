@@ -3,6 +3,7 @@ import { JobWithCompany } from '../types';
 import { ICONS } from '../constants';
 import { formatSalary } from '../lib/utils/format';
 import { formatJobDescription } from '../lib/utils/html';
+import { buildJobPostingJsonLd } from '../lib/utils/jobPostingSchema';
 import LinkedInReferralButton from '../components/jobs/LinkedInReferralButton';
 
 interface JobDetailPageProps {
@@ -24,39 +25,23 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ job, onNavigate }) => {
   const truncatedAbout = aboutText.split(' ').slice(0, 80).join(' ') + '...';
 
   useEffect(() => {
-    const jsonLd = {
-      "@context": "https://schema.org/",
-      "@type": "JobPosting",
-      "title": job.title,
-      "description": job.description,
-      "datePosted": job.created_at,
-      "hiringOrganization": {
-        "@type": "Organization",
-        "name": job.company.name,
-        "sameAs": job.company.website_url,
-        "logo": job.company.logo_url
-      },
-      "jobLocation": {
-        "@type": "Place",
-        "address": {
-          "@type": "PostalAddress",
-          "addressLocality": job.location_city,
-          "addressCountry": job.location_country
-        }
-      },
-      "employmentType": job.job_type === 'On-site' ? 'FULL_TIME' : job.job_type.toUpperCase()
-    };
-    
+    const SCRIPT_ID = 'acrossjob-jobposting-ldjson';
+    const jsonLd = buildJobPostingJsonLd(job, aboutText);
+
+    const existing = document.getElementById(SCRIPT_ID);
+    if (existing) existing.remove();
+
     const script = document.createElement('script');
+    script.id = SCRIPT_ID;
     script.type = 'application/ld+json';
-    script.innerHTML = JSON.stringify(jsonLd);
+    script.textContent = JSON.stringify(jsonLd);
     document.head.appendChild(script);
 
     return () => {
-      const existing = document.head.querySelector('script[type="application/ld+json"]');
-      if (existing) document.head.removeChild(existing);
+      const el = document.getElementById(SCRIPT_ID);
+      if (el) el.remove();
     };
-  }, [job]);
+  }, [job, aboutText]);
 
   const renderLogo = (className: string) => {
     if (!job.company.logo_url || imgError) {
